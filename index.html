@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#dfe0f2">
+<title>Game days</title>
+<meta property="og:title" content="Game days">
+<meta property="og:description" content="Tap the days you're free. When all four of us are, we play.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23ff7466' d='M2 2h13v13H2z'/><path fill='%2371a9ff' d='M17 2h13v13H17z'/><path fill='%23ffc83a' d='M2 17h13v13H2z'/><path fill='%2350c98f' d='M17 17h13v13H17z'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dfe0f2;--sheet:#f5f5fc;--ink:#211a4d;--soft:#5a5484;--empty:#d0d1e8;
+  --p0:#ff7466;--p1:#71a9ff;--p2:#ffc83a;--p3:#50c98f;
+  --display:Unbounded,"Arial Black",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 1rem/1.5 "Instrument Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+main{max-width:67rem;margin:auto;padding:1.5rem 1rem 3rem;display:grid;gap:1.75rem}
+h1{font:700 clamp(1.7rem,7.2vw,2.9rem)/1.12 var(--display);letter-spacing:-.03em;margin:0;text-wrap:balance}
+h2{font:500 1.05rem/1.3 var(--display);margin:0;letter-spacing:-.01em}
+p{margin:0}
+.lead{margin-top:.75rem;color:var(--soft);max-width:44ch}
+.side,.cal{min-width:0}
+.side{display:grid;gap:1.75rem;align-content:start}
+
+.seats{display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:18px;overflow:hidden}
+.seat{border:0;min-height:5rem;padding:.75rem 1rem;text-align:left;background:var(--empty);display:flex;flex-direction:column;justify-content:center;min-width:0}
+.seat.taken{background:var(--c)}
+.seat b{font-weight:600;font-size:1.15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.seat span{font-size:.9rem}
+.seat:focus-visible{outline-offset:-5px}
+
+.cal{background:var(--sheet);border-radius:22px;padding:1rem}
+.bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem}
+.bar button{width:2.75rem;height:2.75rem;border:0;border-radius:50%;background:var(--bg);display:grid;place-items:center}
+.bar button:disabled{opacity:.35;cursor:default}
+.week,.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.week{font-size:.85rem;color:var(--soft);text-align:center;margin-bottom:.35rem}
+.day{position:relative;aspect-ratio:1;border:0;padding:0;background:none;border-radius:10px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;transition:gap .2s,background-color .2s}
+.day i{background:var(--empty);transition:background-color .2s}
+.day i.on{background:var(--c)}
+.day b{position:absolute;inset:0;margin:auto;width:58%;height:58%;border-radius:50%;background:var(--sheet);display:grid;place-items:center;font-weight:600;font-size:clamp(.85rem,3.6vw,1.1rem);transition:background-color .2s,color .2s}
+.day.mine b{box-shadow:0 0 0 2px var(--ink)}
+.day.all{gap:0;background:var(--ink)}
+.day.all i{background:var(--ink)}
+.day.all b{background:none;color:#fff;box-shadow:none;font-family:var(--display);font-weight:700}
+.day:disabled{opacity:.38;cursor:default}
+.key{margin-top:.9rem;font-size:.92rem;color:var(--soft)}
+.status{min-height:1.5em;margin-top:.25rem;font-size:.92rem}
+.status.bad{color:#a5182b;font-weight:600}
+
+ul{list-style:none;margin:.6rem 0 0;padding:0;display:grid;gap:.4rem}
+.near li{color:var(--soft)}
+.near strong{color:var(--ink);font-weight:600}
+.solid{border:0;background:var(--ink);color:#fff;border-radius:999px;padding:.75rem 1.4rem;font-weight:600;justify-self:start}
+.plain{border:0;background:none;padding:.75rem .5rem;text-decoration:underline;text-underline-offset:3px}
+
+dialog{border:0;border-radius:22px;background:var(--sheet);color:var(--ink);padding:1.5rem;width:min(24rem,calc(100vw - 2rem))}
+dialog::backdrop{background:#211a4d99}
+dialog form{display:grid;gap:1rem}
+dialog label{display:grid;gap:.35rem}
+dialog input{border:2px solid var(--ink);border-radius:10px;background:#fff;padding:.7rem .8rem;font-size:1.05rem;width:100%}
+.acts{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.err{color:#a5182b;font-weight:600}
+
+@media(max-width:55.99rem){
+  .side{display:contents}
+  .cal{order:1}
+  .side section,#copy{order:2}
+}
+@media(min-width:56rem){
+  main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:3.5rem;padding:3.5rem 2rem}
+  .cal{padding:1.5rem;align-self:start}
+  .week,.days{gap:8px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="start" hidden>
+  <div>
+    <h1>Find a day all four of you can play</h1>
+    <p class="lead">Got sent a link? Open the full link again, including everything after the #. Otherwise, start a new calendar and send its link to your friends.</p>
+    <p style="margin-top:1.5rem"><button class="solid" id="new">Start a calendar</button></p>
+  </div>
+</main>
+
+<main id="app" hidden>
+  <div class="side">
+    <div>
+      <h1 id="head" aria-live="polite">Loading the calendar</h1>
+      <p class="lead" id="lead"></p>
+    </div>
+    <div class="seats" id="seats" role="group" aria-label="Players"></div>
+    <section id="allBox" hidden><h2>Days all four can play</h2><ul id="allList"></ul></section>
+    <section class="near" id="nearBox" hidden><h2>One player short</h2><ul id="nearList"></ul></section>
+    <button class="solid" id="copy">Copy link for friends</button>
+  </div>
+  <section class="cal" aria-label="Calendar">
+    <div class="bar">
+      <button id="prev" aria-label="Previous month"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3 5 9l6 6"/></svg></button>
+      <h2 id="month" aria-live="polite"></h2>
+      <button id="next" aria-label="Next month"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m7 3 6 6-6 6"/></svg></button>
+    </div>
+    <div class="week" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+    <div class="days" id="days"></div>
+    <p class="key">Each corner is one player. A day turns solid when all four are free.</p>
+    <p class="status" id="status" role="status"></p>
+  </section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgT">
+  <form method="dialog" id="form">
+    <h2 id="dlgT"></h2>
+    <label id="nameL">Your name<input id="name" maxlength="20" autocomplete="given-name"></label>
+    <p class="err" id="err" role="alert" hidden></p>
+    <div class="acts">
+      <button class="solid" id="ok"></button>
+      <button class="plain" type="button" id="free" hidden>Remove player</button>
+      <button class="plain" type="button" id="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const API='https://textdb.dev/api/data/', $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const toDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const long=s=>toDate(s).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+const today=()=>iso(new Date());
+
+let room, key, seats=[null,null,null,null], me=null, dirty=false, edits=0, saving=false, loaded=false, retry, view=new Date(), dlgSeat=null;
+view=new Date(view.getFullYear(),view.getMonth(),1);
+
+function clean(o){ // anything read back is untrusted
+  if(!o||typeof o!=='object'||typeof o.name!=='string')return null;
+  return {name:o.name.trim().slice(0,20),days:[...new Set(Array.isArray(o.days)?o.days:[])].filter(d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)).sort().slice(0,400)};
+}
+const taken=i=>!!(seats[i]&&seats[i].name);
+const isFree=(i,d)=>taken(i)&&seats[i].days.includes(d);
+const remember=()=>store.set(key,{seats,me,dirty});
+
+async function req(i,body){
+  const r=await fetch(API+room+'-'+(i+1),{method:body?'POST':'GET',body,headers:body?{'Content-Type':'text/plain'}:{},cache:'no-store',signal:AbortSignal.timeout(12000)});
+  if(!r.ok)throw Error(r.status);
+  return r.text();
+}
+async function read(i){const t=(await req(i)).trim();return t?clean(JSON.parse(t)):null}
+const write=(i,s)=>req(i,JSON.stringify(s));
+
+async function load(){
+  const at=edits, who=me, r=room;
+  const got=await Promise.allSettled([0,1,2,3].map(read));
+  if(r!==room)return;
+  let failed=false;
+  got.forEach((g,i)=>{
+    if(g.status==='rejected'){failed=true;return}
+    if(i===me&&(dirty||saving||edits!==at||who!==me))return;
+    if(g.value)seats[i]=g.value;
+    else if(i===me&&taken(i)){dirty=true} // server lost our record: put it back
+  });
+  if(me!==null&&!taken(me)){me=null;dirty=false}
+  if(!failed)loaded=true;
+  remember();render();
+  if(failed)say("Can't reach the calendar. Trying again shortly.",true);
+  else if(dirty)save();
+  else if($('status').classList.contains('bad'))say('');
+}
+async function save(){
+  if(saving||me===null||!dirty)return;
+  clearTimeout(retry);saving=true;const at=edits,i=me;
+  try{
+    await write(i,{name:seats[i].name,days:seats[i].days.filter(d=>d>=today())});
+    if(edits===at){dirty=false;say('Saved')}
+  }catch{say('Not saved yet. Trying again in a few seconds.',true);retry=setTimeout(save,5000)}
+  saving=false;remember();
+  if(dirty&&edits!==at)save();
+}
+let wait;
+function toggle(d){
+  if(me===null){say('Pick your player first, then tap the days you are free.',true);$('seats').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});return}
+  const s=seats[me];
+  s.days=s.days.includes(d)?s.days.filter(x=>x!==d):[...s.days,d].sort();
+  edits++;dirty=true;remember();render();say('Saving');
+  clearTimeout(wait);wait=setTimeout(save,500);
+}
+function say(t,bad){$('status').textContent=t;$('status').classList.toggle('bad',!!bad)}
+
+function render(){
+  const n=[0,1,2,3].filter(taken).length, t=today();
+  const count={};seats.forEach((s,i)=>taken(i)&&s.days.forEach(d=>{if(d>=t)count[d]=(count[d]||0)+1}));
+  const dates=Object.keys(count).sort(), all=dates.filter(d=>count[d]===4), near=dates.filter(d=>count[d]===3&&n===4);
+
+  $('head').textContent=all.length?'Next game: '+long(all[0]):!loaded&&!n?'Loading the calendar':n<4?'Find a day all four can play':'No day works for all four yet';
+  $('lead').textContent=me===null?'Pick your player below, then tap every day you are free.':n<4?`${n} of 4 players are in. Send the link to the others.`:all.length?'Changed your mind? Tap a day again to take it off.':'Tap every day you are free. More days, better odds.';
+
+  $('seats').replaceChildren(...seats.map((s,i)=>{
+    const b=document.createElement('button'),h=document.createElement('b'),p=document.createElement('span');
+    b.className='seat'+(taken(i)?' taken':'');b.style.setProperty('--c',`var(--p${i})`);
+    h.textContent=taken(i)?s.name:'Player '+(i+1);
+    const k=taken(i)?s.days.filter(d=>d>=t).length:0;
+    p.textContent=taken(i)?(i===me?'You, ':'')+(k===1?'1 day free':k+' days free'):'Tap to join';
+    b.append(h,p);b.onclick=()=>openSeat(i);return b;
+  }));
+
+  const y=view.getFullYear(),m=view.getMonth(),lead=(view.getDay()+6)%7,len=new Date(y,m+1,0).getDate();
+  $('month').textContent=view.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  const now=new Date();$('prev').disabled=y===now.getFullYear()&&m===now.getMonth();
+  const focus=document.activeElement&&document.activeElement.dataset.d;
+  $('days').replaceChildren(...Array.from({length:len},(_,k)=>{
+    const d=iso(new Date(y,m,k+1)),b=document.createElement('button'),who=[0,1,2,3].filter(i=>isFree(i,d));
+    if(!k)b.style.gridColumnStart=lead+1;
+    b.dataset.d=d;b.disabled=d<t;
+    const mine=me!==null&&who.includes(me);
+    b.className='day'+(who.length===4?' all':'')+(mine?' mine':'');
+    b.setAttribute('aria-pressed',mine);
+    b.setAttribute('aria-label',long(d)+'. '+(who.length===4?'All four free':who.length?'Free: '+who.map(i=>seats[i].name).join(', '):'Nobody free yet'));
+    for(let i=0;i<4;i++){const q=document.createElement('i');q.style.setProperty('--c',`var(--p${i})`);if(who.includes(i))q.className='on';b.append(q)}
+    const num=document.createElement('b');num.textContent=k+1;b.append(num);
+    b.onclick=()=>toggle(d);return b;
+  }));
+  if(focus){const f=$('days').querySelector(`[data-d="${focus}"]`);if(f)f.focus({preventScroll:true})}
+
+  $('allBox').hidden=all.length<2;
+  $('allList').replaceChildren(...all.slice(0,12).map(d=>{const l=document.createElement('li');l.textContent=long(d);return l}));
+  $('nearBox').hidden=!near.length;
+  $('nearList').replaceChildren(...near.slice(0,6).map(d=>{
+    const l=document.createElement('li'),s=document.createElement('strong');s.textContent=long(d);
+    l.append(s,`, waiting on ${seats[[0,1,2,3].find(i=>!isFree(i,d))].name}`);return l;
+  }));
+}
+
+function openSeat(i){
+  dlgSeat=i;const t=taken(i);
+  $('dlgT').textContent=t?(i===me?'This is you':`Are you ${seats[i].name}?`):'Join as player '+(i+1);
+  $('nameL').hidden=t&&i!==me;$('name').value=t?seats[i].name:'';
+  $('ok').textContent=t?(i===me?'Save name':`Yes, I'm ${seats[i].name}`):'Join';
+  $('free').hidden=!t;$('err').hidden=true;$('dlg').showModal();
+  if(!$('nameL').hidden)$('name').focus();
+}
+const fail=t=>{$('err').textContent=t;$('err').hidden=false};
+$('form').onsubmit=async e=>{
+  e.preventDefault();const i=dlgSeat,was=taken(i),name=$('name').value.trim();
+  if((!was||i===me)&&!name)return fail('Enter your name so the others know who you are.');
+  if(dirty&&me!==null&&i!==me){await save();if(dirty)return fail('Your last change is not saved yet. Try again in a moment.')}
+  $('ok').disabled=true;
+  try{
+    if(!was){
+      const cur=await read(i);
+      if(cur&&cur.name){seats[i]=cur;render();return fail(`${cur.name} just took this spot. Pick another.`)}
+      const s={name,days:[]};await write(i,s);seats[i]=s;
+    }else if(i===me){seats[i].name=name;edits++;dirty=true;save()}
+    me=i;edits++;remember();render();say(was?'':'You are in. Tap the days you are free.');$('dlg').close();
+  }catch{fail("Can't reach the calendar. Check your connection and try again.")}
+  finally{$('ok').disabled=false}
+};
+let armed=false;
+$('free').onclick=async()=>{
+  const i=dlgSeat;
+  if(!armed){armed=true;$('free').textContent='Tap again to remove them and their days';return}
+  try{await write(i,{name:'',days:[]});seats[i]={name:'',days:[]};if(i===me){me=null;dirty=false}edits++;remember();render();$('dlg').close()}
+  catch{fail("Can't reach the calendar. Check your connection and try again.")}
+};
+$('dlg').onclose=()=>{armed=false;$('free').textContent='Remove player'};
+$('cancel').onclick=()=>$('dlg').close();
+$('prev').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);render()};
+$('next').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);render()};
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(location.href);$('copy').textContent='Link copied'}
+  catch{$('copy').textContent='Copy it from the address bar'}
+  setTimeout(()=>$('copy').textContent='Copy link for friends',2500);
+};
+$('new').onclick=()=>{location.hash=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('')};
+
+function open(){
+  const h=location.hash.slice(1), r=/^[a-z0-9]{16,40}$/.test(h)?h:null;
+  if(!r){const last=store.get('gd:last');if(!h&&/^[a-z0-9]{16,40}$/.test(last||'')){location.replace('#'+last);return}
+    room=null;$('start').hidden=false;$('app').hidden=true;return}
+  room=r;key='gd:'+r;store.set('gd:last',r);
+  const c=store.get(key)||{};
+  seats=[0,1,2,3].map(i=>clean(c.seats&&c.seats[i]));me=[0,1,2,3].includes(c.me)?c.me:null;dirty=!!c.dirty;loaded=false;
+  $('start').hidden=true;$('app').hidden=false;render();load();
+}
+addEventListener('hashchange',open);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room)load()});
+addEventListener('online',()=>room&&load());
+setInterval(()=>{if(room&&!document.hidden)load()},15000);
+open();
+</script>
+</body>
+</html>
