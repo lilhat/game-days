@@ -67,7 +67,10 @@ dialog{border:0;border-radius:22px;background:var(--sheet);color:var(--ink);padd
 dialog::backdrop{background:#211a4d99}
 dialog form{display:grid;gap:1rem}
 dialog label{display:grid;gap:.35rem}
-dialog input{border:2px solid var(--ink);border-radius:10px;background:#fff;padding:.7rem .8rem;font-size:1.05rem;width:100%}
+#lockForm{display:grid;gap:.5rem;max-width:26rem}
+#lockForm .lead{margin:0 0 1rem}
+#lockForm .solid{margin-top:.75rem}
+dialog input,#pw{border:2px solid var(--ink);border-radius:10px;background:#fff;padding:.7rem .8rem;font-size:1.05rem;width:100%}
 .acts{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 .err{color:#a5182b;font-weight:600}
 
@@ -87,10 +90,20 @@ dialog input{border:2px solid var(--ink);border-radius:10px;background:#fff;padd
 <body>
 <main id="start" hidden>
   <div>
-    <h1>Find a day all four of you can play</h1>
-    <p class="lead">Got sent a link? Open the full link again, including everything after the #. Otherwise, start a new calendar and send its link to your friends.</p>
-    <p style="margin-top:1.5rem"><button class="solid" id="new">Start a calendar</button></p>
+    <h1>This link is incomplete</h1>
+    <p class="lead">Open the full link from your group chat, including everything after the #.</p>
   </div>
+</main>
+
+<main id="lock" hidden>
+  <form id="lockForm">
+    <h1>Enter the group password</h1>
+    <p class="lead">You only need to do this once on each device.</p>
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required>
+    <p class="err" id="pwErr" role="alert" hidden></p>
+    <button class="solid" id="unlock">Open calendar</button>
+  </form>
 </main>
 
 <main id="app" hidden>
@@ -133,12 +146,36 @@ dialog input{border:2px solid var(--ink);border-radius:10px;background:#fff;padd
 <script>
 const API='https://textdb.dev/api/data/', $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+// The password never appears here. It is stretched with the link's secret id as salt, giving
+// the encryption key and the storage address. CHECK only says whether both were right.
+const CHECK='9a89d44327c89e575bc0ab65bc4109b029bb6c8d9d5d3d4fe83b0f822a7a2feb';
+const enc=new TextEncoder(), hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const sha=t=>crypto.subtle.digest('SHA-256',enc.encode(t));
+async function stretch(pw,salt){
+  const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('game-days:'+salt),iterations:600000},k,256));
+}
+async function unlock(master){
+  if(hex(await sha(master+':check'))!==CHECK)return false;
+  addr='gd-'+hex(await sha(master+':address')).slice(0,40);
+  aes=await crypto.subtle.importKey('raw',await sha(master+':key'),'AES-GCM',false,['encrypt','decrypt']);
+  return true;
+}
+async function seal(i,s){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('p'+i)},aes,enc.encode(JSON.stringify(s))));
+  return btoa(String.fromCharCode(...iv,...ct));
+}
+async function unseal(i,t){
+  const b=Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:enc.encode('p'+i)},aes,b.slice(12))));
+}
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const toDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const long=s=>toDate(s).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
 const today=()=>iso(new Date());
 
-let room, key, seats=[null,null,null,null], me=null, dirty=false, edits=0, saving=false, loaded=false, retry, view=new Date(), dlgSeat=null;
+let addr, aes, room, key, seats=[null,null,null,null], me=null, dirty=false, edits=0, saving=false, loaded=false, retry, view=new Date(), dlgSeat=null;
 view=new Date(view.getFullYear(),view.getMonth(),1);
 
 function clean(o){ // anything read back is untrusted
@@ -150,12 +187,12 @@ const isFree=(i,d)=>taken(i)&&seats[i].days.includes(d);
 const remember=()=>store.set(key,{seats,me,dirty});
 
 async function req(i,body){
-  const r=await fetch(API+room+'-'+(i+1),{method:body?'POST':'GET',body,headers:body?{'Content-Type':'text/plain'}:{},cache:'no-store',signal:AbortSignal.timeout(12000)});
+  const r=await fetch(API+addr+'-'+(i+1),{method:body?'POST':'GET',body,headers:body?{'Content-Type':'text/plain'}:{},cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!r.ok)throw Error(r.status);
   return r.text();
 }
-async function read(i){const t=(await req(i)).trim();return t?clean(JSON.parse(t)):null}
-const write=(i,s)=>req(i,JSON.stringify(s));
+async function read(i){const t=(await req(i)).trim();return t?clean(await unseal(i,t)):null}
+const write=async(i,s)=>req(i,await seal(i,s));
 
 async function load(){
   const at=edits, who=me, r=room;
@@ -187,7 +224,7 @@ async function save(){
 }
 let wait;
 function toggle(d){
-  if(me===null){say('Pick your player first, then tap the days you are free.',true);$('seats').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});return}
+  if(me===null){say('Tap your name first, then tap the days you are free.',true);$('seats').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});return}
   const s=seats[me];
   s.days=s.days.includes(d)?s.days.filter(x=>x!==d):[...s.days,d].sort();
   edits++;dirty=true;remember();render();say('Saving');
@@ -201,7 +238,7 @@ function render(){
   const dates=Object.keys(count).sort(), all=dates.filter(d=>count[d]===4), near=dates.filter(d=>count[d]===3&&n===4);
 
   $('head').textContent=all.length?'Next game: '+long(all[0]):!loaded&&!n?'Loading the calendar':n<4?'Find a day all four can play':'No day works for all four yet';
-  $('lead').textContent=me===null?'Pick your player below, then tap every day you are free.':n<4?`${n} of 4 players are in. Send the link to the others.`:all.length?'Changed your mind? Tap a day again to take it off.':'Tap every day you are free. More days, better odds.';
+  $('lead').textContent=me===null?n===4?'Tap your name below, then tap every day you are free.':'Pick your player below, then tap every day you are free.':n<4?`${n} of 4 players are in. Send the link to the others.`:all.length?'Changed your mind? Tap a day again to take it off.':'Tap every day you are free. More days, better odds.';
 
   $('seats').replaceChildren(...seats.map((s,i)=>{
     const b=document.createElement('button'),h=document.createElement('b'),p=document.createElement('span');
@@ -279,17 +316,34 @@ $('copy').onclick=async()=>{
   catch{$('copy').textContent='Copy it from the address bar'}
   setTimeout(()=>$('copy').textContent='Copy link for friends',2500);
 };
-$('new').onclick=()=>{location.hash=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('')};
 
-function open(){
-  const h=location.hash.slice(1), r=/^[a-z0-9]{16,40}$/.test(h)?h:null;
-  if(!r){const last=store.get('gd:last');if(!h&&/^[a-z0-9]{16,40}$/.test(last||'')){location.replace('#'+last);return}
-    room=null;$('start').hidden=false;$('app').hidden=true;return}
+const show=id=>['start','lock','app'].forEach(x=>$(x).hidden=x!==id);
+const validId=h=>/^[a-z0-9]{16,40}$/.test(h||'');
+async function open(){
+  const h=location.hash.slice(1);
+  room=null;
+  if(!validId(h)){const last=store.get('gd:last');if(!h&&validId(last))location.replace('#'+last);else show('start');return}
+  const saved=store.get('gd:key:'+h);
+  const ok=typeof saved==='string'&&await unlock(saved);
+  if(location.hash.slice(1)!==h)return;
+  if(ok)enter(h);else{show('lock');$('pw').focus()}
+}
+function enter(r){
   room=r;key='gd:'+r;store.set('gd:last',r);
   const c=store.get(key)||{};
   seats=[0,1,2,3].map(i=>clean(c.seats&&c.seats[i]));me=[0,1,2,3].includes(c.me)?c.me:null;dirty=!!c.dirty;loaded=false;
-  $('start').hidden=true;$('app').hidden=false;render();load();
+  show('app');render();load();
 }
+$('lockForm').onsubmit=async e=>{
+  e.preventDefault();const h=location.hash.slice(1),b=$('unlock');
+  b.disabled=true;b.textContent='Checking';$('pwErr').hidden=true;
+  try{
+    const m=await stretch($('pw').value.trim(),h);
+    if(await unlock(m)){store.set('gd:key:'+h,m);$('pw').value='';enter(h)}
+    else{$('pwErr').textContent='That password is not right. Check the capitals and try again.';$('pwErr').hidden=false;$('pw').select()}
+  }catch{$('pwErr').textContent='This browser cannot open the calendar. Try an up-to-date Chrome or Safari.';$('pwErr').hidden=false}
+  b.disabled=false;b.textContent='Open calendar';
+};
 addEventListener('hashchange',open);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room)load()});
 addEventListener('online',()=>room&&load());
